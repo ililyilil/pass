@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#16181b">
+<title>현관 비번 알리미</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 배달 중 한 손으로 쓰는 도구, 짧고 단단하게
+   IDEA: 오토바이 계기판 + 형광 안전조끼
+   PICTURE: 가장 가까운 곳의 비번이 화면 위 큰 숫자로
+   COLOUR/TYPE: 아스팔트 #16181b, 형광 노랑 #e8ff3a, 경고 코랄 #ff6b4a / Noto Sans KR 900
+   LAYOUT: 한 열, 엄지 닿는 아래쪽에 큰 버튼 */
+:root{--bg:#16181b;--card:#22252a;--line:#33373e;--ink:#f2f3f5;--dim:#9aa0a8;--hi:#e8ff3a;--warn:#ff6b4a;--ok:#4ade80}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans KR",system-ui,sans-serif;padding-bottom:110px}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:14px;min-height:48px;padding:0 16px;font-weight:700}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{padding:18px 16px 10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+h1{font-size:22px;font-weight:900;margin:0;flex:1}
+.chip{font-size:13px;padding:6px 10px;border-radius:99px;background:var(--card);color:var(--dim);white-space:nowrap}
+.chip.on{background:#2b3311;color:var(--hi)}
+.chip.bad{background:#3a1d17;color:var(--warn)}
+.hero{margin:6px 16px 14px;padding:18px;border-radius:20px;background:var(--hi);color:#111}
+.hero small{font-size:13px;font-weight:700;opacity:.7}
+.hero .nm{font-size:18px;font-weight:700;margin-top:2px}
+.hero .pw{font-size:clamp(40px,14vw,64px);font-weight:900;line-height:1.05;letter-spacing:.04em;word-break:break-all;margin:6px 0}
+.hero .mm{font-size:15px}
+.hero.empty{background:var(--card);color:var(--dim);text-align:center;font-size:15px}
+</style>
+<header>
+  <h1>현관 비번 알리미</h1>
+  <span class="chip" id="gps">GPS 꺼짐</span>
+</header>
+<div class="hero empty" id="hero">저장된 곳이 없어요.<br>아래 <b>＋ 여기 저장</b>을 눌러 첫 비번을 저장해 보세요.</div>
+
+<style>
+.bar{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 16px 14px}
+.b-run{background:var(--card);border:2px solid var(--hi);color:var(--hi)}
+.b-run.on{background:var(--hi);color:#111}
+.b-ghost{background:var(--card)}
+.tools{display:flex;gap:8px;padding:0 16px 12px;align-items:center;flex-wrap:wrap}
+.tools input{flex:1;min-width:140px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 12px;font-size:16px}
+</style>
+<div class="bar">
+  <button class="b-run" id="run">▶ 배달 모드 시작</button>
+  <button class="b-ghost" id="sim">가상 위치 테스트</button>
+</div>
+<div class="tools"><input id="q" placeholder="단지명·메모 검색" type="search"></div>
+
+<style>
+#list{padding:0 16px;display:grid;gap:10px}
+.it{background:var(--card);border-radius:16px;padding:14px;border:1px solid var(--line)}
+.it.in{border-color:var(--hi)}
+.top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.top b{font-size:17px}
+.d{font-size:14px;color:var(--dim);white-space:nowrap}
+.it.in .d{color:var(--hi);font-weight:700}
+.pw2{font-size:28px;font-weight:900;letter-spacing:.04em;margin:4px 0;word-break:break-all}
+.mm2{font-size:14px;color:var(--dim)}
+.acts{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.acts button{min-height:40px;font-size:14px;background:#2d3137;padding:0 12px}
+.acts .del{color:var(--warn)}
+.note{color:var(--dim);font-size:13px;padding:14px 16px}
+</style>
+<div id="list"></div>
+<p class="note">데이터는 이 폰 브라우저 안에만 저장돼요. 브라우저 데이터를 지우면 사라지니 가끔 <b>백업</b>해 두세요.</p>
+<div class="tools">
+  <button class="b-ghost" id="exp">백업 복사</button>
+  <button class="b-ghost" id="imp">백업 붙여넣기</button>
+</div>
+
+<style>
+.fab{position:fixed;left:16px;right:16px;bottom:16px;height:64px;border-radius:20px;background:var(--hi);color:#111;font-size:19px;font-weight:900;box-shadow:0 8px 24px #0008}
+.sheet{position:fixed;inset:0;background:#000a;display:none;align-items:flex-end;z-index:10}
+.sheet.show{display:flex}
+.pane{background:var(--bg);width:100%;max-height:92vh;overflow:auto;border-radius:22px 22px 0 0;padding:20px 16px 24px;border-top:2px solid var(--line)}
+.pane h2{margin:0 0 12px;font-size:20px}
+label{display:block;font-size:14px;color:var(--dim);margin:12px 0 4px}
+.pane input,.pane select,.pane textarea{width:100%;height:52px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 14px;font-size:16px;color:var(--ink)}
+.pane textarea{height:120px;padding:10px 14px;font:14px/1.4 monospace}
+#fPw{font-size:24px;font-weight:900;letter-spacing:.05em}
+.loc{font-size:13px;color:var(--dim);margin-top:10px}
+.row{display:grid;grid-template-columns:1fr 2fr;gap:10px;margin-top:18px}
+.ok{background:var(--hi);color:#111}
+</style>
+<button class="fab" id="add">＋ 여기 저장</button>
+
+<div class="sheet" id="sh"><div class="pane">
+  <h2 id="shT">현재 위치에 저장</h2>
+  <label for="fName">단지·건물 이름</label>
+  <input id="fName" placeholder="예: 행복빌라 B동" autocomplete="off">
+  <label for="fPw">공동현관 비번</label>
+  <input id="fPw" placeholder="예: #1234*" autocomplete="off">
+  <label for="fMemo">메모 (동·호수, 출입 요령)</label>
+  <input id="fMemo" placeholder="예: 경비실 옆 쪽문, 엘베 없음" autocomplete="off">
+  <label for="fR">알림 반경</label>
+  <select id="fR"><option value="50">50m</option><option value="80">80m</option><option value="100" selected>100m (추천)</option><option value="150">150m</option><option value="200">200m</option></select>
+  <div class="loc" id="fLoc">위치 확인 중…</div>
+  <div class="row"><button class="b-ghost" id="fCancel">취소</button><button class="ok" id="fSave">저장</button></div>
+</div></div>
+
+<div class="sheet" id="bk"><div class="pane">
+  <h2 id="bkT">백업</h2>
+  <textarea id="bkTx"></textarea>
+  <div class="loc" id="bkMsg"></div>
+  <div class="row"><button class="b-ghost" id="bkClose">닫기</button><button class="ok" id="bkGo">복사</button></div>
+</div></div>
+
+<style>
+.pop{position:fixed;inset:0;background:var(--hi);color:#111;z-index:20;display:none;flex-direction:column;justify-content:center;padding:24px;text-align:center}
+.pop.show{display:flex;animation:in .25s ease-out}
+@keyframes in{from{transform:scale(.94);opacity:0}}
+.pop .t{font-size:15px;font-weight:700;opacity:.7}
+.pop .n{font-size:24px;font-weight:900;margin-top:6px}
+.pop .p{font-size:clamp(56px,20vw,110px);font-weight:900;line-height:1;margin:22px 0;word-break:break-all;letter-spacing:.04em}
+.pop .m{font-size:18px}
+.pop button{margin-top:36px;background:#111;color:var(--hi);height:64px;font-size:19px}
+.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:#000;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30;white-space:nowrap}
+.toast.show{opacity:1}
+</style>
+<div class="pop" id="pop">
+  <div class="t">도착했어요 · 공동현관 비번</div>
+  <div class="n" id="pN"></div>
+  <div class="p" id="pP"></div>
+  <div class="m" id="pM"></div>
+  <button id="pClose">확인 (닫기)</button>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const K='pass-places-v1';
+let mem=[];
+const load=()=>{try{return JSON.parse(localStorage.getItem(K)||'[]')}catch(e){return mem}};
+const save=v=>{mem=v;try{localStorage.setItem(K,JSON.stringify(v))}catch(e){}};
+let places=load();
+let pos=null, watchId=null, wake=null, simIdx=-1, editId=null, pending=null;
+const inside=new Set(), lastAlert={};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function dist(a,b){
+  const R=6371000,r=x=>x*Math.PI/180;
+  const dLa=r(b.lat-a.lat),dLo=r(b.lng-a.lng);
+  const h=Math.sin(dLa/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dLo/2)**2;
+  return 2*R*Math.asin(Math.sqrt(h));
+}
+const fmt=m=>m==null?'':m<1000?Math.round(m)+'m':(m/1000).toFixed(1)+'km';
+
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),1800)}
+
+function setChip(){
+  const c=$('gps');
+  if(simIdx>=0){c.className='chip on';c.textContent='가상 위치';return}
+  if(!pos){c.className=watchId!=null?'chip':'chip';c.textContent=watchId!=null?'GPS 찾는 중…':'GPS 꺼짐';return}
+  const a=Math.round(pos.acc);
+  c.className='chip '+(a>60?'bad':'on');
+  c.textContent='GPS ±'+a+'m';
+}
+
+function render(){
+  const q=$('q').value.trim();
+  let arr=places.map(p=>({...p,d:pos?dist(pos,p):null}));
+  if(q)arr=arr.filter(p=>(p.name+' '+p.memo).includes(q));
+  arr.sort((a,b)=>a.d!=null&&b.d!=null?a.d-b.d:(b.last||0)-(a.last||0));
+  const h=$('hero');
+  if(!places.length){h.className='hero empty';h.innerHTML='저장된 곳이 없어요.<br>아래 <b>＋ 여기 저장</b>을 눌러 첫 비번을 저장해 보세요.'}
+  else{
+    const n=arr[0]||places[0];
+    h.className='hero';
+    h.innerHTML=`<small>${pos?'가장 가까운 곳 · '+fmt(n.d):'최근 저장'}</small><div class="nm">${esc(n.name)}</div><div class="pw">${esc(n.pw)}</div><div class="mm">${esc(n.memo)}</div>`;
+  }
+  $('list').innerHTML=arr.map(p=>`<div class="it ${inside.has(p.id)?'in':''}">
+    <div class="top"><b>${esc(p.name)}</b><span class="d">${p.d!=null?(inside.has(p.id)?'반경 안 · ':'')+fmt(p.d):''}</span></div>
+    <div class="pw2">${esc(p.pw)}</div>
+    ${p.memo?`<div class="mm2">${esc(p.memo)}</div>`:''}
+    <div class="mm2">반경 ${p.r}m · 방문 ${p.visits||0}회</div>
+    <div class="acts">
+      <button data-a="copy" data-id="${p.id}">복사</button>
+      <button data-a="test" data-id="${p.id}">도착 테스트</button>
+      <button data-a="edit" data-id="${p.id}">수정</button>
+      <button data-a="del" data-id="${p.id}" class="del">삭제</button>
+    </div></div>`).join('')||(places.length?'<p class="note">검색 결과가 없어요.</p>':'');
+  setChip();
+}
+
+function beep(){
+  try{const ctx=new (window.AudioContext||window.webkitAudioContext)();
+    [0,.22].forEach(t=>{const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=880;o.connect(g);g.connect(ctx.destination);g.gain.setValueAtTime(.3,ctx.currentTime+t);g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+t+.18);o.start(ctx.currentTime+t);o.stop(ctx.currentTime+t+.2)})}catch(e){}
+}
+
+function alertPlace(p){
+  $('pN').textContent=p.name;$('pP').textContent=p.pw;$('pM').textContent=p.memo||'';
+  $('pop').classList.add('show');
+  try{navigator.vibrate&&navigator.vibrate([300,120,300])}catch(e){}
+  beep();
+  p.visits=(p.visits||0)+1;p.last=Date.now();save(places);
+}
+
+function onPos(np){
+  pos=np;
+  for(const p of places){
+    const d=dist(pos,p);
+    // 정확도가 나쁠수록 반경을 조금 넓혀 줌(최대 +50m)
+    const enterR=p.r+Math.min(pos.acc||0,50)*.5;
+    if(!inside.has(p.id)&&d<=enterR){
+      inside.add(p.id);
+      if(!lastAlert[p.id]||Date.now()-lastAlert[p.id]>10*60*1000){lastAlert[p.id]=Date.now();alertPlace(p)}
+    }else if(inside.has(p.id)&&d>p.r+40){inside.delete(p.id)}
+  }
+  render();
+}
+
+async function keepAwake(on){
+  try{
+    if(on&&'wakeLock'in navigator){wake=await navigator.wakeLock.request('screen')}
+    else if(wake){await wake.release();wake=null}
+  }catch(e){}
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&watchId!=null)keepAwake(true)});
+
+function start(){
+  if(!navigator.geolocation){toast('이 브라우저는 위치를 지원하지 않아요');return}
+  simIdx=-1;
+  watchId=navigator.geolocation.watchPosition(
+    g=>onPos({lat:g.coords.latitude,lng:g.coords.longitude,acc:g.coords.accuracy}),
+    e=>{toast(e.code===1?'위치 권한을 허용해 주세요':'위치를 못 찾았어요');if(e.code===1)stop()},
+    {enableHighAccuracy:true,maximumAge:3000,timeout:20000});
+  keepAwake(true);
+  $('run').classList.add('on');$('run').textContent='■ 배달 모드 끄기';
+  setChip();
+}
+function stop(){
+  if(watchId!=null)navigator.geolocation.clearWatch(watchId);
+  watchId=null;keepAwake(false);
+  $('run').classList.remove('on');$('run').textContent='▶ 배달 모드 시작';
+  setChip();
+}
+$('run').onclick=()=>watchId!=null?stop():start();
+
+// 가상 위치: 저장된 곳을 차례로 '방금 도착'한 것처럼 흉내
+$('sim').onclick=()=>{
+  if(!places.length){toast('먼저 한 곳 이상 저장하세요');return}
+  if(watchId!=null)stop();
+  simIdx=(simIdx+1)%places.length;
+  const p=places[simIdx];
+  inside.clear();
+  onPos({lat:p.lat+0.0003,lng:p.lng,acc:15}); // 약 33m 떨어진 곳
+  toast('가상 위치: '+p.name+' 근처');
+};
+
+function getOnce(){
+  return new Promise((ok,no)=>{
+    if(simIdx>=0&&pos)return ok(pos);
+    if(!navigator.geolocation)return no();
+    navigator.geolocation.getCurrentPosition(g=>ok({lat:g.coords.latitude,lng:g.coords.longitude,acc:g.coords.accuracy}),no,{enableHighAccuracy:true,timeout:15000,maximumAge:5000});
+  });
+}
+
+function openSheet(p){
+  editId=p?p.id:null;
+  $('shT').textContent=p?'수정':'현재 위치에 저장';
+  $('fName').value=p?p.name:'';$('fPw').value=p?p.pw:'';$('fMemo').value=p?p.memo:'';$('fR').value=p?p.r:100;
+  $('sh').classList.add('show');
+  if(p){pending={lat:p.lat,lng:p.lng,acc:0};$('fLoc').textContent='저장된 위치를 그대로 써요.';return}
+  pending=null;$('fLoc').textContent='현재 위치 확인 중…';
+  getOnce().then(g=>{pending=g;$('fLoc').textContent='위치 잡힘 (오차 ±'+Math.round(g.acc)+'m)'+(g.acc>60?' · 오차가 커요, 건물 입구 앞에서 다시 저장하면 더 정확해요':'')})
+    .catch(()=>{$('fLoc').textContent='위치를 못 잡았어요. 위치 권한과 GPS를 확인해 주세요.'});
+  setTimeout(()=>$('fName').focus(),150);
+}
+$('add').onclick=()=>openSheet();
+$('fCancel').onclick=()=>$('sh').classList.remove('show');
+$('fSave').onclick=()=>{
+  const name=$('fName').value.trim()||'이름 없는 곳',pw=$('fPw').value.trim();
+  if(!pw){toast('비번을 입력하세요');return}
+  if(!pending){toast('아직 위치를 못 잡았어요');return}
+  const data={name,pw,memo:$('fMemo').value.trim(),r:+$('fR').value};
+  if(editId){places=places.map(p=>p.id===editId?{...p,...data}:p)}
+  else places.push({id:Date.now().toString(36),...data,lat:pending.lat,lng:pending.lng,created:Date.now(),last:Date.now(),visits:0});
+  save(places);$('sh').classList.remove('show');toast('저장했어요');render();
+};
+
+$('list').onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const p=places.find(x=>x.id===b.dataset.id);if(!p)return;
+  const a=b.dataset.a;
+  if(a==='copy'){navigator.clipboard?.writeText(p.pw).then(()=>toast('비번 복사됨'),()=>toast('복사 안 됨'))}
+  if(a==='test')alertPlace(p);
+  if(a==='edit')openSheet(p);
+  if(a==='del'){
+    if(b.dataset.sure){places=places.filter(x=>x.id!==p.id);save(places);toast('삭제했어요');render()}
+    else{b.dataset.sure=1;b.textContent='한 번 더 누르면 삭제';setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent='삭제'}},3000)}
+  }
+};
+$('pClose').onclick=()=>{$('pop').classList.remove('show');render()};
+$('q').oninput=render;
+
+// 백업
+let bkMode='exp';
+$('exp').onclick=()=>{bkMode='exp';$('bkT').textContent='백업 복사';$('bkTx').value=JSON.stringify(places);$('bkGo').textContent='복사';$('bkMsg').textContent='이 글자를 메모앱이나 카톡 나에게 보내기에 붙여 두세요.';$('bk').classList.add('show')};
+$('imp').onclick=()=>{bkMode='imp';$('bkT').textContent='백업 붙여넣기';$('bkTx').value='';$('bkGo').textContent='불러오기';$('bkMsg').textContent='백업해 둔 글자를 붙여넣으세요. 같은 항목은 덮어써요.';$('bk').classList.add('show')};
+$('bkClose').onclick=()=>$('bk').classList.remove('show');
+$('bkGo').onclick=()=>{
+  if(bkMode==='exp'){navigator.clipboard?.writeText($('bkTx').value).then(()=>toast('복사됨'),()=>{$('bkTx').select();toast('길게 눌러 복사하세요')});return}
+  try{const arr=JSON.parse($('bkTx').value);if(!Array.isArray(arr))throw 0;
+    const m=new Map(places.map(p=>[p.id,p]));arr.forEach(p=>{if(p&&p.id&&p.lat!=null)m.set(p.id,p)});
+    places=[...m.values()];save(places);$('bk').classList.remove('show');toast(arr.length+'곳 불러옴');render();
+  }catch(e){toast('형식이 맞지 않아요')}
+};
+
+render();
+}
+</script>
+</body>
+</html>
